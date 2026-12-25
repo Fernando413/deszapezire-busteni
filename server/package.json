@@ -1,0 +1,16 @@
+{
+  "name": "@snow/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "osm:fetch": "node scripts/fetch-osm.js",
+    "db:check": "node --env-file-if-exists=.env scripts/db-check.js",
+    "db:migrate": "node --env-file-if-exists=.env db/migrate.js",
+    "db:import-streets": "node --env-file-if-exists=.env scripts/import-streets.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@snow/shared": "0.1.0"
+  }
+}

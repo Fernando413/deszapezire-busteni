@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghidul proiectului - Deszapezire Busteni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Ghid</a><a href="etapa-1.html">Etapa 1</a></header>
+<main>
+<h1>Ghidul proiectului: deszapezire Busteni</h1>
+<p>Acest ghid explica, etapa cu etapa, ce face fiecare fisier din proiect, de ce e facut asa si cum il verifici. Il citesti in paralel cu codul. La fiecare etapa gasesti si legatura cu teoria din curs (folderul <code>Curs</code>).</p>
+
+<h2>Ce face aplicatia</h2>
+<p>Primaria Busteni urmareste in timp real deszapezirea strazilor. Utilajele (plugurile) trimit pozitia GPS. Serverul recunoaste pe ce strada merge fiecare utilaj si marcheaza bucatile de strada curatate. Fiecare strada primeste o culoare:</p>
+<table>
+<tr><th>Culoare</th><th>Semnificatie</th></tr>
+<tr><td>verde</td><td>curatata in ultimele 2 ore</td></tr>
+<tr><td>galben</td><td>curatata acum 2 - 6 ore</td></tr>
+<tr><td>rosu</td><td>curatata acum mai mult de 6 ore sau niciodata</td></tr>
+</table>
+<p>Strazile au prioritati: <strong>P1</strong> (drumul national si strazile principale), <strong>P2</strong> (strazile locale cu nume), <strong>P3</strong> (restul). Dispecerul vede harta live, primeste alerte, revede o tura (replay) si scoate rapoarte. Cetatenii vad o harta publica si se pot abona la strada lor. Utilajele nu exista fizic: un <strong>simulator GPS</strong> le misca pe strazile reale.</p>
+
+<h2>Arhitectura pe scurt</h2>
+<table>
+<tr><th>Componenta</th><th>Rol</th></tr>
+<tr><td>baza de date PostgreSQL + PostGIS (Supabase)</td><td>strazi, segmente, utilizatori, pozitii, alerte; PostGIS face calculele geografice</td></tr>
+<tr><td>API principal (Express)</td><td>REST + WebSocket pentru interfata, autentificare, roluri</td></tr>
+<tr><td>serviciul de preluare (ingest)</td><td>primeste pozitiile GPS de la utilaje, autentificate cu chei API</td></tr>
+<tr><td>serviciul de stare a strazilor</td><td>potriveste pozitiile pe strazi (map matching) si calculeaza culorile</td></tr>
+<tr><td>serviciul de alerte</td><td>detecteaza probleme (strada P1 rosie, utilaj oprit, semnal pierdut)</td></tr>
+<tr><td>serviciul publish-subscribe</td><td>serviciile isi trimit evenimente intre ele, in stilul WebSub</td></tr>
+<tr><td>simulatorul GPS</td><td>misca utilajele pe strazi, cu viteza x1 / x10 / x60, defecte, pierderi de semnal</td></tr>
+<tr><td>clientul React</td><td>harta live (Leaflet), panouri, vederea operatorului, harta publica</td></tr>
+</table>
+
+<h2>Etapele</h2>
+<ol class="stages">
+  <li><a href="etapa-1.html">Structura, baza de date si importul strazilor din Busteni</a></li>
+  <li>API-ul principal, autentificarea si rolurile</li>
+  <li>Simulatorul GPS, preluarea pozitiilor si starea strazilor</li>
+  <li>Serviciul de alerte si publish-subscribe</li>
+  <li>Harta live</li>
+  <li>Panoul de simulare, replay si rapoarte</li>
+  <li>Editorul de trasee, vederea operatorului si harta publica</li>
+  <li>Teste, securitate si finisaje</li>
+</ol>
+</main>
+</body>
+</html>

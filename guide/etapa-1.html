@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etapa 1 - Structura, baza de date, strazile din Busteni</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><a href="index.html">Ghid</a><a href="etapa-1.html">Etapa 1</a></header>
+<main>
+<h1>Etapa 1. Structura, baza de date si strazile din Busteni</h1>
+<p>La final ai o baza de date PostgreSQL pe Supabase, cu extensia PostGIS, in care sunt toate strazile reale din Busteni, luate din OpenStreetMap. Fiecare strada are o prioritate (P1 / P2 / P3) si e taiata in bucati de cel mult 50 m, pe care le vom marca drept curatate in etapa 3.</p>
+
+<h2>1. Ce ai de facut tu: proiectul Supabase</h2>
+<p>Supabase il folosim <strong>doar ca gazduire pentru baza de date</strong>. Autentificarea, timpul real si restul le facem noi, in cod.</p>
+<ol class="steps">
+  <li>Intra pe <code>supabase.com/dashboard</code> si apasa <strong>New project</strong>.</li>
+  <li>Completeaza:
+    <ul>
+      <li><strong>Name</strong>: <code>deszapezire-busteni</code>;</li>
+      <li><strong>Database password</strong>: o parola lunga, <strong>doar din litere si cifre</strong> (caracterele speciale trebuie codificate in URL si dau erori greu de inteles). Pastreaz-o intr-un loc sigur;</li>
+      <li><strong>Region</strong>: <code>Central EU (Frankfurt)</code>, cea mai apropiata de Romania;</li>
+      <li>planul <strong>Free</strong>.</li>
+    </ul>
+    Apasa <strong>Create new project</strong> si asteapta 1 - 2 minute.</li>
+  <li><strong>Activeaza PostGIS</strong>: meniul din stanga <strong>Database</strong> &gt; <strong>Extensions</strong>, cauta <code>postgis</code> si activeaz-o (schema propusa: <code>extensions</code>). Migrarea noastra incearca si ea sa o activeze, dar asa esti sigur.</li>
+  <li><strong>Inchide Data API</strong>: <strong>Project Settings</strong> &gt; <strong>Data API</strong> (sau <strong>API</strong>), dezactiveaza Data API sau scoate schema <code>public</code> din lista <em>Exposed schemas</em>. Supabase poate expune automat tabelele pe internet printr-un API propriu, pe care noi nu il folosim. Tabelele noastre stau oricum in schema <code>app</code>, care nu e expusa, dar asa inchidem complet usa.</li>
+  <li><strong>Adresa de conectare</strong>: butonul <strong>Connect</strong> din partea de sus &gt; sectiunea <strong>Session pooler</strong>. Copiaza URI-ul, de forma:
+    <pre><code>postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:5432/postgres</code></pre>
+    Folosim <em>Session pooler</em> pentru ca adresa directa (<em>Direct connection</em>) merge doar pe IPv6, pe care multe retele de acasa nu il au.</li>
+  <li><strong>Certificatul SSL</strong>: <strong>Project Settings</strong> &gt; <strong>Database</strong> &gt; <strong>SSL Configuration</strong> &gt; <strong>Download certificate</strong>. Creeaza folderul <code>ProiectFinal/server/certs</code> si salveaza fisierul acolo cu numele <code>supabase-ca.crt</code>.</li>
+  <li>In <code>ProiectFinal/server</code>, copiaza <code>.env.example</code> in <code>.env</code> si completeaza <code>DATABASE_URL</code>, cu parola ta in locul lui <code>[YOUR-PASSWORD]</code> (fara paranteze). Nu adauga <code>?sslmode=...</code> la final.</li>
+</ol>
+<div class="box warn"><span class="title">Fisierul .env nu ajunge niciodata in git</span>
+Contine parola bazei de date. E trecut in <code>.gitignore</code>, la fel si folderul <code>certs/</code>. In git exista doar <code>.env.example</code>, cu valori de exemplu.</div>
+<div class="box"><span class="title">Planul Free se opreste daca nu il folosesti</span>
+Un proiect Free fara activitate o saptamana e pus pe pauza. Il repornesti din dashboard cu <strong>Restore project</strong>; datele raman.</div>
+
+<h2>2. Comenzile</h2>
+<p>Din folderul principal <code>ProiectFinal</code>, in terminal (comenzile de aici trimit mai departe la <code>server/</code>):</p>
+<pre><code>npm install                 # o singura data: instaleaza dependintele (pg)
+npm test                    # testele automate, nu au nevoie de baza de date
+npm run db:check            # verifica conexiunea: versiunea PostgreSQL si PostGIS
+npm run db:migrate          # creeaza tabelele
+npm run db:import-streets   # incarca strazile din server/data/osm/busteni-roads.json
+npm run db:check            # acum afiseaza si strazile pe prioritati</code></pre>
+<div class="box ok"><span class="title">Ce trebuie sa vezi</span>
+<code>db:import-streets</code> afiseaza ceva de forma <code>Imported 629 streets, ~2000 segments, ~84 km</code>. Apoi <code>db:check</code> arata aproximativ: P1 - 121 de strazi, ~19 km; P2 - 304, ~48 km; P3 - 204, ~17 km.</div>
+<p>Comanda <code>npm run osm:fetch</code> descarca din nou strazile din OpenStreetMap. Nu e nevoie sa o rulezi: fisierul descarcat e deja in proiect. Asa, aplicatia porneste la fel si fara internet spre OpenStreetMap, iar rezultatele sunt reproductibile.</p>
+
+<h2>3. Structura proiectului</h2>
+<p>Proiectul are doua parti mari: <code>client/</code> (ce ruleaza in browser, React, apare din etapa 5) si <code>server/</code> (tot ce ruleaza pe server, Node.js). In etapa 1 exista doar partea de server.</p>
+<div class="tree">ProiectFinal/
+  package.json              comenzile principale (npm test, npm run db:...)
+  .gitignore
+  guide/                    ghidul acesta
+  client/                   (din etapa 5) aplicatia React
+  server/                   tot ce ruleaza pe server
+    package.json            scripturile serverului
+    .env.example            modelul de configurare (.env e doar local)
+    certs/                  certificatul Supabase (doar local)
+    shared/                 cod comun pentru toate serviciile
+      config.js             citeste si valideaza variabilele de mediu
+      db.js                 conexiunea la PostgreSQL (pool) + tranzactii
+      text.js               scoaterea diacriticelor, cheia de cautare
+    db/
+      migrate.js            aplica migrarile SQL, o singura data fiecare
+      migrations/001_streets.sql
+    scripts/
+      fetch-osm.js          descarca strazile din OpenStreetMap
+      import-streets.js     incarca strazile in baza si le taie in segmente
+      db-check.js           test rapid de conexiune
+      lib/streets.js        regulile: ce drum pastram, ce prioritate are
+    data/osm/busteni-roads.json   strazile descarcate (799 de drumuri)
+    test/                   teste automate (node:test)
+    services/               (din etapa 2) api, ingest, street-state, alerts, pubsub, simulator</div>
+<p><strong>Cum vor arata serviciile.</strong> Din etapa 2, in <code>server/services/</code> apare cate un folder pentru fiecare serviciu (API, preluarea pozitiilor, starea strazilor, alerte, publish-subscribe, simulator). Fiecare e un program Node separat, cu rolul lui. Asta e arhitectura pe componente ceruta la punctul 2.6.</p>
+<p><strong>De ce <code>shared/</code> e un pachet separat?</strong> Toate serviciile au nevoie de aceeasi conexiune la baza si de aceeasi configurare. Cu npm <em>workspaces</em> (declarate in <code>package.json</code>-ul principal), <code>server/shared</code> devine pachetul <code>@snow/shared</code>, importat oriunde cu <code>import { createPool } from "@snow/shared/db"</code>, fara cai relative de tipul <code>../../../shared</code>.</p>
+
+<h2>4. Datele: de unde vin strazile</h2>
+<p><strong>OpenStreetMap</strong> (OSM) e harta libera a lumii, editata de voluntari. Datele au licenta ODbL: le putem folosi daca mentionam sursa ("(c) OpenStreetMap contributors"). In OSM, un drum e un <strong>way</strong>: o lista ordonata de puncte (latitudine, longitudine), cu etichete (tags) precum <code>highway=residential</code> sau <code>name=Strada Apelor</code>.</p>
+<p>Le cerem prin <strong>Overpass API</strong>, un serviciu public de interogare a datelor OSM:</p>
+<div class="file">server/scripts/fetch-osm.js (interogarea)</div>
+<pre><code>[out:json][timeout:90];
+area(id:3610694433)-&gt;.a;
+way["highway"~"^(trunk|primary|...|service)$"](area.a);
+out tags geom;</code></pre>
+<ul>
+  <li><code>area(id:3610694433)</code> e teritoriul administrativ al orasului Busteni. In OSM, granita e relatia 10694433; Overpass ii da id-ul de arie 3600000000 + 10694433.</li>
+  <li><code>way["highway"~"..."]</code> pastreaza doar drumurile pentru masini (fara poteci, trotuare, trasee montane).</li>
+  <li><code>out tags geom</code> intoarce etichetele si coordonatele fiecarui punct.</li>
+</ul>
+<p>Scriptul pastreaza doar campurile folosite (tipul drumului, numele, cateva etichete, coordonatele) si scoate diacriticele din nume inca de la salvare.</p>
+
+<h3>Ce drumuri pastram si ce prioritate primesc</h3>
+<div class="file">server/scripts/lib/streets.js</div>
+<pre><code>export function priorityFor(highway, name) {
+  if (["trunk", "primary", "secondary", "tertiary"].includes(highway)) return 1;
+  if (name &amp;&amp; ["residential", "unclassified", "living_street"].includes(highway)) return 2;
+  return 3;
+}</code></pre>
+<table>
+<tr><th>Prioritate</th><th>Ce intra</th><th>In Busteni</th></tr>
+<tr><td>P1</td><td>drumuri principale: <code>trunk</code> (DN1), <code>primary</code>, <code>secondary</code>, <code>tertiary</code></td><td>DN1 care traverseaza orasul si strazile mari</td></tr>
+<tr><td>P2</td><td>strazi locale <strong>cu nume</strong></td><td>strazile de cartier</td></tr>
+<tr><td>P3</td><td>restul: strazi fara nume, drumuri de serviciu</td><td>alei, acces la blocuri</td></tr>
+</table>
+<p><code>toStreet(way)</code> transforma un drum OSM intr-o inregistrare pentru baza sau intoarce <code>null</code> daca drumul nu ne intereseaza: alei spre o singura casa (<code>service=driveway</code>), culoarele din parcari (<code>parking_aisle</code>), zone desenate ca suprafete (<code>area=yes</code>), geometrii cu mai putin de 2 puncte.</p>
+<div class="box"><span class="title">Atentie la ordinea coordonatelor</span>
+OSM da <code>lat, lon</code>, dar GeoJSON si PostGIS folosesc <strong><code>[lon, lat]</code></strong> (x = longitudine, y = latitudine). <code>toStreet</code> le inverseaza: <code>way.geometry.map((p) =&gt; [p.lon, p.lat])</code>. E una dintre cele mai frecvente greseli in aplicatiile cu harti; un test verifica exact asta.</div>
+
+<h2>5. Baza de date</h2>
+<h3>De ce PostgreSQL + PostGIS</h3>
+<p>Aplicatia pune intrebari geografice: "pe ce strada se afla punctul acesta?", "cati metri are strada?", "ce segmente sunt la mai putin de 15 m de utilaj?". <strong>PostGIS</strong> e extensia care ii da lui PostgreSQL tipuri geometrice (<code>geometry</code>), functii (<code>ST_Length</code>, <code>ST_DWithin</code>, <code>ST_LineSubstring</code>...) si indecsi spatiali. Calculele se fac in baza, aproape de date, nu in JavaScript.</p>
+<p><strong>SRID 4326</strong> inseamna ca coordonatele sunt longitudine/latitudine in grade, sistemul WGS 84 folosit de GPS si de OpenStreetMap. Pentru distante in metri convertim la <code>geography</code>: <code>ST_Length(geom::geography)</code> calculeaza lungimea pe suprafata Pamantului.</p>
+
+<h3>Tabelele</h3>
+<div class="file">server/db/migrations/001_streets.sql (pe scurt)</div>
+<pre><code>create table app.streets (
+  id        serial primary key,
+  osm_id    bigint not null unique,           -- id-ul din OpenStreetMap
+  name      text,                             -- fara diacritice
+  name_key  text,                             -- litere mici, pentru cautare
+  highway   text not null,
+  priority  smallint not null check (priority between 1 and 3),
+  geom      extensions.geometry(LineString, 4326) not null,
+  length_m  double precision not null check (length_m &gt; 0)
+);
+create index streets_geom_idx on app.streets using gist (geom);
+
+create table app.segments (
+  id               serial primary key,
+  street_id        integer not null references app.streets (id) on delete cascade,
+  seq              integer not null,            -- ordinea pe strada: 0, 1, 2...
+  geom             extensions.geometry(LineString, 4326) not null,
+  length_m         double precision not null,
+  last_cleared_at  timestamptz,                 -- cand a trecut ultima data un plug
+  unique (street_id, seq)
+);</code></pre>
+<ul>
+  <li><strong>Constrangerile</strong> (<code>check</code>, <code>not null</code>, <code>unique</code>, <code>references</code>) sunt ultima linie de aparare: chiar daca un serviciu are un bug, baza refuza datele invalide.</li>
+  <li><strong>Indexul GiST</strong> pe <code>geom</code> e indexul spatial. Fara el, "ce segmente sunt langa punctul X" ar verifica toate cele ~2000 de segmente la fiecare pozitie GPS. Cu el, PostgreSQL gaseste direct candidatii din zona.</li>
+  <li><code>on delete cascade</code>: daca stergi o strada, i se sterg automat si segmentele.</li>
+</ul>
+
+<h3>De ce taiem strazile in segmente</h3>
+<p>O strada poate avea 2 km. Daca plugul a curatat doar primii 300 m, nu vrem sa o coloram toata verde. De aceea fiecare strada e taiata in <code>n</code> bucati egale de cel mult 50 m, si fiecare bucata are propriul <code>last_cleared_at</code>. Culoarea strazii va fi calculata in etapa 3 din segmentele ei (de exemplu procentul curatat).</p>
+<div class="file">server/scripts/import-streets.js (taierea)</div>
+<pre><code>insert into app.segments (street_id, seq, geom, length_m)
+select s.id, i, piece, ST_Length(piece::geography)
+from (select id, ST_Transform(geom, 32635) as utm, greatest(1, ceil(length_m / $1))::int as n from app.streets) s
+cross join lateral generate_series(0, s.n - 1) as i
+cross join lateral (select ST_Transform(ST_LineSubstring(s.utm, i::float8 / s.n, (i + 1)::float8 / s.n), 4326) as piece) p</code></pre>
+<ul>
+  <li><code>n = ceil(lungime / 50)</code>: o strada de 120 m da 3 segmente de cate 40 m.</li>
+  <li><code>generate_series(0, n - 1)</code> produce numerele 0, 1, ..., n-1, cate un rand pentru fiecare bucata.</li>
+  <li><code>ST_LineSubstring(geom, a, b)</code> taie din linie portiunea dintre fractiile <code>a</code> si <code>b</code> (0 = inceputul, 1 = capatul).</li>
+  <li><code>cross join lateral</code> permite subinterogarii sa foloseasca valorile randului curent (<code>s.n</code>, <code>s.utm</code>).</li>
+  <li><strong>De ce <code>ST_Transform(geom, 32635)</code>?</strong> <code>ST_LineSubstring</code> masoara fractiile in unitatile geometriei. In 4326 unitatea e gradul, iar la latitudinea Busteniului un grad de longitudine are ~78 km, fata de ~111 km pentru unul de latitudine. Taiate in grade, bucatile ieseau inegale, pana la 60 m. De aceea taiem in <strong>UTM zona 35N</strong> (EPSG:32635), o proiectie in metri potrivita pentru estul Romaniei, apoi aducem bucatile inapoi in 4326. Rezultat verificat: segmente de cel mult 49.9 m, fara goluri intre ele, iar suma lor e egala cu lungimea strazilor (83.95 km).</li>
+</ul>
+
+<h3>Schema <code>app</code> si <code>search_path</code></h3>
+<p>Tabelele stau in schema <code>app</code>, nu in <code>public</code>: <code>public</code> e cea pe care Supabase o poate expune prin Data API. PostGIS sta in schema <code>extensions</code>. Ca sa putem scrie <code>ST_Length(...)</code> in loc de <code>extensions.ST_Length(...)</code>, fiecare conexiune primeste setarea chiar in momentul deschiderii (parametrul <code>options</code>, trimis o singura data, la conectare):</p>
+<div class="file">server/shared/db.js</div>
+<pre><code>const SEARCH_PATH = "-c search_path=app,extensions,public";
+
+export function createPool(options = {}) {
+  return new pg.Pool({ ...loadDbConfig(), options: SEARCH_PATH, max: 5, ...options });
+}</code></pre>
+
+<h3>Migrarile</h3>
+<p>O <strong>migrare</strong> e un fisier SQL numerotat care schimba schema bazei (<code>001_streets.sql</code>, apoi <code>002_...</code> in etapa 2). <code>db/migrate.js</code>:</p>
+<ol>
+  <li>creeaza, daca nu exista, tabela <code>app.schema_migrations</code>, cu numele migrarilor deja aplicate;</li>
+  <li>citeste fisierele <code>.sql</code> din <code>db/migrations</code>, in ordinea numelui;</li>
+  <li>pe fiecare neaplicata o ruleaza <strong>intr-o tranzactie</strong>, impreuna cu inserarea numelui ei in <code>schema_migrations</code>.</li>
+</ol>
+<p>Daca o migrare are o eroare la jumatate, tranzactia face <code>rollback</code> si baza ramane exact cum era. Poti rula <code>npm run db:migrate</code> de cate ori vrei: ce e aplicat nu se mai aplica. E acelasi principiu ca <code>PRAGMA user_version</code> din curs (M09), doar ca tinem minte numele fisierelor, nu un numar.</p>
+<div class="file">server/shared/db.js</div>
+<pre><code>export async function withTransaction(pool, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();          // conexiunea se intoarce in pool, orice s-ar intampla
+  }
+}</code></pre>
+<p><strong>Pool-ul</strong> (<code>pg.Pool</code>) tine cateva conexiuni deschise si le refoloseste: deschiderea unei conexiuni noi spre Frankfurt, cu SSL, dureaza zeci de milisecunde. O tranzactie are nevoie de <em>aceeasi</em> conexiune pentru toate comenzile, de aceea <code>withTransaction</code> ia una explicit cu <code>pool.connect()</code>.</p>
+
+<h3>Importul intr-un singur drum</h3>
+<p><code>import-streets.js</code> trimite toate cele 629 de strazi intr-o singura comanda SQL, ca un singur parametru JSON. PostgreSQL desface lista cu <code>jsonb_array_elements</code> si construieste geometria cu <code>ST_GeomFromGeoJSON</code>. Alternativa, 629 de comenzi <code>insert</code> separate spre un server din alta tara, ar dura de zeci de ori mai mult. Tot importul e o tranzactie: intai <code>truncate</code> (golire), apoi inserarea. Daca ceva esueaza, raman strazile vechi, nu un tabel pe jumatate gol.</p>
+<p>Datele intra ca <strong>parametru</strong> (<code>$1</code>), nu lipite in textul SQL. Asa e imposibila injectarea de SQL, chiar daca un nume de strada ar contine ghilimele (curs M09 si M12).</p>
+
+<h2>6. Configurarea si conexiunea securizata</h2>
+<div class="file">server/shared/config.js (pe scurt)</div>
+<pre><code>export function loadDbConfig(env = process.env, cwd = process.cwd()) {
+  const url = new URL(required(env, "DATABASE_URL"));
+  if (url.searchParams.has("sslmode")) throw new ConfigError("Remove ?sslmode=...");
+  ...
+  ssl = { ca: fs.readFileSync(caPath, "utf8"), rejectUnauthorized: true };
+}</code></pre>
+<ul>
+  <li><strong>Variabile de mediu</strong>: parola nu e niciodata in cod. Node o citeste din <code>.env</code> prin optiunea <code>--env-file-if-exists=.env</code> din <code>server/package.json</code>, fara alt pachet. Daca fisierul lipseste, programul spune exact ce variabila lipseste.</li>
+  <li><strong>Fail fast</strong>: daca lipseste ceva, programul se opreste imediat cu un mesaj clar ("Missing environment variable DATABASE_URL"), nu cu o eroare obscura mai tarziu.</li>
+  <li><strong>SSL cu verificarea certificatului</strong> (<code>rejectUnauthorized: true</code> + certificatul Supabase): conexiunea e criptata, iar clientul verifica faptul ca vorbeste chiar cu serverul Supabase, nu cu un intermediar (atacul man-in-the-middle). Varianta comoda <code>rejectUnauthorized: false</code> cripteaza, dar nu verifica identitatea serverului. Legatura cu cursul: HTTPS/TLS si certificatele (M02, M07, M12).</li>
+  <li><strong>De ce trebuie fisierul cu certificatul?</strong> Serverul Supabase isi dovedeste identitatea cu un certificat semnat de autoritatea proprie a Supabase, nu de una publica, precum cele pe care le cunoaste browserul. Fisierul <code>supabase-ca.crt</code> e certificatul acelei autoritati: ii spune programului nostru "ai incredere doar in serverele semnate de Supabase". Aplicatii precum dashboard-ul Supabase sau unele programe de baze de date fie au deja aceasta incredere, fie se conecteaza fara sa verifice. De aceea pana acum nu ai avut nevoie de el.</li>
+  <li><strong>Verificat:</strong> conexiunea foloseste TLS 1.3, iar certificatul serverului (<code>*.pooler.supabase.com</code>) e acceptat. Fara fisierul Supabase sau cu un certificat gresit, conexiunea e refuzata (<code>self-signed certificate in certificate chain</code>), deci verificarea chiar lucreaza.</li>
+  <li>Refuzam <code>?sslmode=...</code> in URL pentru ca driverul <code>pg</code> l-ar folosi in locul setarilor noastre si s-ar pierde verificarea certificatului fara niciun avertisment.</li>
+  <li><code>loadDbConfig</code> primeste <code>env</code> si <code>cwd</code> ca parametri, nu le citeste direct, ca sa poata fi testata cu valori false (vezi <code>server/test/config.test.js</code>).</li>
+</ul>
+
+<h2>7. Testele</h2>
+<p><code>npm test</code> ruleaza <code>node --test</code>, care gaseste automat fisierele <code>*.test.js</code>. Sunt 10 teste, fara baza de date:</p>
+<table>
+<tr><th>Fisier</th><th>Ce verifica</th></tr>
+<tr><td><code>server/test/streets.test.js</code></td><td>scoaterea diacriticelor (inclusiv variantele vechi ale literelor s si t, cu sedila), regulile de prioritate, ordinea [lon, lat], drumurile excluse, faptul ca datele reale din Busteni dau strazi din toate cele 3 prioritati si nume doar ASCII</td></tr>
+<tr><td><code>server/test/config.test.js</code></td><td>lipsa <code>DATABASE_URL</code>, refuzul lui <code>sslmode</code>, certificatul obligatoriu si verificarea stricta, <code>DB_SSL=off</code> pentru o baza locala</td></tr>
+</table>
+<p>Functiile testate sunt <strong>pure</strong>: primesc date si intorc date, fara retea sau baza. De aceea sunt usor de testat (curs M05 si M13).</p>
+
+<h2>8. Legatura cu cerintele profesorului</h2>
+<table>
+<tr><th>Cerinta</th><th>Ce acopera etapa 1</th></tr>
+<tr><td>2.3 Arhitectura client-server: cod modular, format standard de date</td><td>modulul comun <code>shared</code>; date in JSON si GeoJSON</td></tr>
+<tr><td>2.5 Backend: validare, stocare adecvata, tratarea erorilor</td><td>PostgreSQL + PostGIS justificat de interogarile geografice; constrangeri in baza; tranzactii; mesaje de eroare clare</td></tr>
+<tr><td>2.7 Securitate: protejarea datelor, acces securizat</td><td>secrete in <code>.env</code>, SSL cu verificarea certificatului, schema neexpusa, Data API inchis, interogari parametrizate</td></tr>
+<tr><td>2.8 Rulare locala dupa instructiuni</td><td>comenzile npm de mai sus; date OSM incluse in proiect</td></tr>
+</table>
+
+<h2>Legatura cu cursul</h2>
+<ul>
+  <li>M09: baze relationale, constrangeri, tranzactii, migrari, interogari parametrizate.</li>
+  <li>M12: secrete in variabile de mediu, injectarea SQL.</li>
+  <li>M07 si M02: HTTPS, TLS, certificate.</li>
+  <li>M13: testare automata cu <code>node:test</code>.</li>
+</ul>
+</main>
+</body>
+</html>

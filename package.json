@@ -1,0 +1,20 @@
+{
+  "name": "deszapezire-busteni",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Platforma de management al deszapezirii pentru orasul Busteni",
+  "workspaces": [
+    "server",
+    "server/shared"
+  ],
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "test": "npm test -w @snow/server",
+    "osm:fetch": "npm run osm:fetch -w @snow/server",
+    "db:check": "npm run db:check -w @snow/server",
+    "db:migrate": "npm run db:migrate -w @snow/server",
+    "db:import-streets": "npm run db:import-streets -w @snow/server"
+  }
+}
